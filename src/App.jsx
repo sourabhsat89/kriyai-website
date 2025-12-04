@@ -72,17 +72,73 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  // Mock Razorpay Payment Handler
+  // AUTOMATICALLY LOAD RAZORPAY SCRIPT
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    document.body.appendChild(script);
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, []);
+
+  // REAL Razorpay Payment Handler
   const handlePayment = () => {
+    // 1. Check if Razorpay script is loaded
+    if (!window.Razorpay) {
+      alert("Razorpay SDK failed to load. Please check your internet connection.");
+      return;
+    }
+
     setIsLoading(true);
-    
-    // SIMULATING PAYMENT GATEWAY INTERACTION
-    // In production, you would initialize `new Razorpay(options)` here.
-    setTimeout(() => {
+
+    // 2. Configure options
+    const options = {
+      key: "rzp_live_RnZnJaFgD4wKZ5", // <--- PASTE YOUR KEY ID HERE (e.g., rzp_live_...)
+      amount: PRODUCT.price * 100, // Amount in paise (49 INR = 4900 paise)
+      currency: "INR",
+      name: "KRIYAI",
+      description: "Premium Prompt Pack",
+      image: "https://placehold.co/512x512?text=KRIYAI", // Optional: Replace with your logo URL
+      
+      // 3. Handle Success
+      handler: function (response) {
+        // In a real production app, you would send:
+        // response.razorpay_payment_id, response.razorpay_order_id, and response.razorpay_signature
+        // to your backend to verify the payment authenticity.
+        
+        console.log("Payment Successful!", response);
+        setIsLoading(false);
+        setView('success');
+        window.scrollTo(0, 0);
+      },
+
+      // 4. User Information for Checkout Form
+      prefill: {
+        name: "", // Leave empty to let user type, or pre-fill if you have data
+        email: "",
+        contact: ""
+      },
+
+      // 5. Customize the Popup Color
+      theme: {
+        color: "#06b6d4" // Cyan color to match your KRIYAI brand
+      }
+    };
+
+    // 6. Open Razorpay
+    try {
+      const rzp1 = new window.Razorpay(options);
+      rzp1.on('payment.failed', function (response){
+        setIsLoading(false);
+        alert(`Payment Failed: ${response.error.description}`);
+      });
+      rzp1.open();
+    } catch (error) {
       setIsLoading(false);
-      setView('success');
-      window.scrollTo(0, 0);
-    }, 2000);
+      console.error("Razorpay Error:", error);
+    }
   };
 
   // Mock Download Handler
